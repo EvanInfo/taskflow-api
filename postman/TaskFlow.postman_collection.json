@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TaskFlow API",
-    "description": "TP4 — lancer l'API (npm run dev) puis exécuter les requêtes dans l'ordre.",
+    "description": "TP4 à TP6 — lancer l'API (npm run dev) puis exécuter les requêtes dans l'ordre. A1 crée le compte de test, A4 récupère le token.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,9 +12,220 @@
     {
       "key": "tacheId",
       "value": "11"
+    },
+    {
+      "key": "token",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "A1. POST /inscription (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+              "pm.test('Token renvoyé', () => pm.expect(pm.response.json().token).to.be.a('string'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Léa Martin\",\n  \"email\": \"lea.martin@example.com\",\n  \"mot_de_passe\": \"Secret123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/inscription",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "inscription"
+          ]
+        }
+      }
+    },
+    {
+      "name": "A2. POST /inscription email déjà utilisé (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Léa Martin\",\n  \"email\": \"lea.martin@example.com\",\n  \"mot_de_passe\": \"Secret123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/inscription",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "inscription"
+          ]
+        }
+      }
+    },
+    {
+      "name": "A3. POST /inscription mot de passe trop faible (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Léa Martin\",\n  \"email\": \"lea2@example.com\",\n  \"mot_de_passe\": \"secret\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/inscription",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "inscription"
+          ]
+        }
+      }
+    },
+    {
+      "name": "A4. POST /connexion (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token', pm.response.json().token); // envoyé ensuite dans l'en-tête Authorization"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"lea.martin@example.com\",\n  \"mot_de_passe\": \"Secret123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/connexion",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "connexion"
+          ]
+        }
+      }
+    },
+    {
+      "name": "A5. POST /connexion mauvais mot de passe (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"lea.martin@example.com\",\n  \"mot_de_passe\": \"faux\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/connexion",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "connexion"
+          ]
+        }
+      }
+    },
     {
       "name": "1. GET /taches (200)",
       "event": [

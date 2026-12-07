@@ -6,6 +6,12 @@ const cors = require('cors');
 const { WebSocketServer, WebSocket } = require('ws');
 const tachesRouter = require('./routes/taches');
 
+// sans secret, n'importe qui pourrait fabriquer un token valide : on refuse de démarrer
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET manquant dans le fichier .env (voir .env.example)');
+  process.exit(1);
+}
+
 const app = express();
 const serveur = http.createServer(app);
 const wss = new WebSocketServer({ server: serveur });
@@ -34,6 +40,7 @@ app.use(cors());
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+app.use('/api', require('./routes/auth'));
 app.use('/api/taches', tachesRouter);
 
 app.use((req, res) => {

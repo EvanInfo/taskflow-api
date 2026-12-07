@@ -8,6 +8,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   charset: 'utf8mb4',
+  decimalNumbers: true, // latitude / longitude renvoyées en nombres et pas en texte
 });
 
 module.exports = pool;

@@ -5,6 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const { WebSocketServer, WebSocket } = require('ws');
 const tachesRouter = require('./routes/taches');
+const { lireToken } = require('./middlewares/auth');
 
 // sans secret, n'importe qui pourrait fabriquer un token valide : on refuse de démarrer
 if (!process.env.JWT_SECRET) {
@@ -14,23 +15,36 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 const serveur = http.createServer(app);
-const wss = new WebSocketServer({ server: serveur });
+// Le téléphone se connecte sur ws://<ip>:3000?token=<jwt> (un WebSocket ne peut pas envoyer
+// d'en-tête Authorization depuis tous les clients). Sans token valide, la connexion est refusée (401).
+const wss = new WebSocketServer({
+  server: serveur,
+  verifyClient: (info, accepter) => {
+    const token = new URL(info.req.url, 'http://localhost').searchParams.get('token');
+    const utilisateurId = lireToken(token);
+    if (!utilisateurId) return accepter(false, 401, 'Token manquant ou invalide');
+    info.req.utilisateurId = utilisateurId;
+    accepter(true);
+  },
+});
 
-function diffuser(evenement) {
+// envoie l'événement seulement aux appareils de l'utilisateur concerné
+function diffuser(utilisateurId, evenement) {
   const message = JSON.stringify(evenement);
   let nb = 0;
   wss.clients.forEach((c) => {
-    if (c.readyState === WebSocket.OPEN) {
+    if (c.readyState === WebSocket.OPEN && c.utilisateurId === utilisateurId) {
       c.send(message);
       nb++;
     }
   });
-  console.log(`[temps réel] ${evenement.type} -> diffusé à ${nb} client(s)`);
+  console.log(`[temps réel] ${evenement.type} -> diffusé à ${nb} appareil(s) de l'utilisateur ${utilisateurId}`);
 }
 
-wss.on('connection', (ws) => {
-  console.log(`[temps réel] client connecté (${wss.clients.size} au total)`);
-  ws.on('close', () => console.log(`[temps réel] client déconnecté (${wss.clients.size} au total)`));
+wss.on('connection', (ws, req) => {
+  ws.utilisateurId = req.utilisateurId;
+  console.log(`[temps réel] utilisateur ${ws.utilisateurId} connecté (${wss.clients.size} client(s) au total)`);
+  ws.on('close', () => console.log(`[temps réel] utilisateur ${ws.utilisateurId} déconnecté (${wss.clients.size} client(s) au total)`));
 });
 
 // les routes récupèrent diffuser() via req.app.locals

@@ -3,8 +3,12 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const pool = require('../db');
+const { verifierToken } = require('../middlewares/auth');
 
 const router = express.Router();
+
+// toutes les routes de ce fichier demandent un token valide
+router.use(verifierToken);
 
 const DOSSIER_UPLOADS = path.join(__dirname, '..', 'uploads');
 fs.mkdirSync(DOSSIER_UPLOADS, { recursive: true });
@@ -44,8 +48,10 @@ const SELECT_TACHE = `
     FROM taches t
     LEFT JOIN categories c ON c.id = t.categorie_id`;
 
-async function trouverTache(id) {
-  const [taches] = await pool.execute(`${SELECT_TACHE} WHERE t.id = ?`, [id]);
+// ne trouve la tâche que si elle appartient à l'utilisateur : la tâche d'un autre donne un 404,
+// comme ça on ne révèle même pas qu'elle existe
+async function trouverTache(id, utilisateurId) {
+  const [taches] = await pool.execute(`${SELECT_TACHE} WHERE t.id = ? AND t.utilisateur_id = ?`, [id, utilisateurId]);
   return taches[0];
 }
 
@@ -63,12 +69,12 @@ function lireEcheance(valeur) {
 }
 
 router.get('/', async (req, res) => {
-  const [taches] = await pool.execute(`${SELECT_TACHE} ORDER BY t.id`);
+  const [taches] = await pool.execute(`${SELECT_TACHE} WHERE t.utilisateur_id = ? ORDER BY t.id`, [req.utilisateurId]);
   res.json(taches);
 });
 
 router.get('/:id', async (req, res) => {
-  const tache = await trouverTache(req.params.id);
+  const tache = await trouverTache(req.params.id, req.utilisateurId);
   if (!tache) {
     return res.status(404).json({ message: 'Tâche introuvable' });
   }
@@ -76,9 +82,10 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { titre, description, categorie_id, utilisateur_id, latitude, longitude, adresse, date_echeance } = req.body || {};
+  // utilisateur_id ne vient plus du body (on pourrait y mettre n'importe qui) mais du token
+  const { titre, description, categorie_id, latitude, longitude, adresse, date_echeance } = req.body || {};
 
-  if (typeof titre !== 'string' || titre.trim() === '' || !utilisateur_id) {
+  if (typeof titre !== 'string' || titre.trim() === '') {
     return res.status(400).json({ message: 'Champs manquants' });
   }
   if (positionInvalide(latitude, longitude)) {
@@ -92,12 +99,12 @@ router.post('/', async (req, res) => {
   const [resultat] = await pool.execute(
     `INSERT INTO taches (titre, description, categorie_id, utilisateur_id, latitude, longitude, adresse, date_echeance)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [titre.trim(), description ?? null, categorie_id ?? null, utilisateur_id,
+    [titre.trim(), description ?? null, categorie_id ?? null, req.utilisateurId,
       latitude ?? null, longitude ?? null, adresse ?? null, echeance]
   );
 
-  const tache = await trouverTache(resultat.insertId);
-  req.app.locals.diffuser({ type: 'tache_creee', tache });
+  const tache = await trouverTache(resultat.insertId, req.utilisateurId);
+  req.app.locals.diffuser(req.utilisateurId, { type: 'tache_creee', tache });
   res.status(201).json(tache);
 });
 
@@ -125,29 +132,29 @@ router.put('/:id', async (req, res) => {
             longitude     = COALESCE(?, longitude),
             adresse       = COALESCE(?, adresse),
             date_echeance = COALESCE(?, date_echeance)
-      WHERE id = ?`,
+      WHERE id = ? AND utilisateur_id = ?`,
     [titre ?? null, description ?? null, terminee ?? null, categorie_id ?? null,
-      latitude ?? null, longitude ?? null, adresse ?? null, echeance, req.params.id]
+      latitude ?? null, longitude ?? null, adresse ?? null, echeance, req.params.id, req.utilisateurId]
   );
   if (resultat.affectedRows === 0) {
     return res.status(404).json({ message: 'Tâche introuvable' });
   }
 
-  const tache = await trouverTache(req.params.id);
-  req.app.locals.diffuser({ type: 'tache_modifiee', tache });
+  const tache = await trouverTache(req.params.id, req.utilisateurId);
+  req.app.locals.diffuser(req.utilisateurId, { type: 'tache_modifiee', tache });
   res.json({ message: 'Tâche mise à jour', tache });
 });
 
 router.delete('/:id', async (req, res) => {
-  const tache = await trouverTache(req.params.id);
+  const tache = await trouverTache(req.params.id, req.utilisateurId);
   if (!tache) {
     return res.status(404).json({ message: 'Tâche introuvable' });
   }
 
-  await pool.execute('DELETE FROM taches WHERE id = ?', [tache.id]);
+  await pool.execute('DELETE FROM taches WHERE id = ? AND utilisateur_id = ?', [tache.id, req.utilisateurId]);
   if (tache.photo_url) supprimerFichier(tache.photo_url);
 
-  req.app.locals.diffuser({ type: 'tache_supprimee', tache: { id: tache.id } });
+  req.app.locals.diffuser(req.utilisateurId, { type: 'tache_supprimee', tache: { id: tache.id } });
   res.json({ message: 'Tâche supprimée' });
 });
 
@@ -156,18 +163,18 @@ router.post('/:id/photo', recevoirPhoto, async (req, res) => {
     return res.status(400).json({ message: 'Aucune image reçue (champ « photo »)' });
   }
 
-  const ancienne = await trouverTache(req.params.id);
+  const ancienne = await trouverTache(req.params.id, req.utilisateurId);
   if (!ancienne) {
     supprimerFichier(req.file.filename);
     return res.status(404).json({ message: 'Tâche introuvable' });
   }
 
   const photo_url = `/uploads/${req.file.filename}`;
-  await pool.execute('UPDATE taches SET photo_url = ? WHERE id = ?', [photo_url, ancienne.id]);
+  await pool.execute('UPDATE taches SET photo_url = ? WHERE id = ? AND utilisateur_id = ?', [photo_url, ancienne.id, req.utilisateurId]);
   if (ancienne.photo_url) supprimerFichier(ancienne.photo_url);
 
-  const tache = await trouverTache(ancienne.id);
-  req.app.locals.diffuser({ type: 'tache_modifiee', tache });
+  const tache = await trouverTache(ancienne.id, req.utilisateurId);
+  req.app.locals.diffuser(req.utilisateurId, { type: 'tache_modifiee', tache });
   res.status(201).json({ photo_url, taille: req.file.size });
 });
 

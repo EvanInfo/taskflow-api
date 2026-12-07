@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TaskFlow API",
-    "description": "TP4 à TP6 — lancer l'API (npm run dev) puis exécuter les requêtes dans l'ordre. A1 crée le compte de test, A4 récupère le token.",
+    "description": "TP4 à TP6 — lancer l'API (npm run dev) puis exécuter les requêtes dans l'ordre. A1 crée le compte de test, A4 récupère le token, qui est ensuite envoyé automatiquement (onglet Authorization de la collection).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -34,6 +34,9 @@
         }
       ],
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
@@ -75,6 +78,9 @@
         }
       ],
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
@@ -116,6 +122,9 @@
         }
       ],
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
@@ -158,6 +167,9 @@
         }
       ],
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
@@ -199,6 +211,9 @@
         }
       ],
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
@@ -222,6 +237,128 @@
           ],
           "path": [
             "connexion"
+          ]
+        }
+      }
+    },
+    {
+      "name": "B1. GET /taches sans token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/taches",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "taches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "B2. GET /profil avec token (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/profil",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profil"
+          ]
+        }
+      }
+    },
+    {
+      "name": "B3. GET /profil avec token modifié (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}abc",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/profil",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "profil"
+          ]
+        }
+      }
+    },
+    {
+      "name": "B4. GET /taches/1 tâche d'un autre utilisateur (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Statut 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/taches/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "taches",
+            "1"
           ]
         }
       }
@@ -305,7 +442,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"titre\": \"Nouvelle tâche\",\n  \"categorie_id\": 2,\n  \"utilisateur_id\": 1\n}",
+          "raw": "{\n  \"titre\": \"Nouvelle tâche\",\n  \"categorie_id\": 2\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -518,5 +655,15 @@
         }
       }
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

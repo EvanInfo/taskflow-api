@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
+const { verifierToken } = require('../middlewares/auth');
 
 const router = express.Router();
 
@@ -83,6 +84,16 @@ router.post('/connexion', async (req, res) => {
   }
 
   res.json({ token: creerToken(utilisateur), utilisateur: publier(utilisateur) });
+});
+
+// infos de l'utilisateur connecté (écran Profil de l'appli)
+router.get('/profil', verifierToken, async (req, res) => {
+  const [lignes] = await pool.execute('SELECT id, nom, email FROM utilisateurs WHERE id = ?', [req.utilisateurId]);
+  if (!lignes[0]) {
+    // token encore valide mais compte supprimé entre-temps
+    return res.status(401).json({ message: 'Token manquant ou invalide' });
+  }
+  res.json(lignes[0]);
 });
 
 module.exports = router;

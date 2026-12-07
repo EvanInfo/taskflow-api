@@ -31,20 +31,15 @@ const wss = new WebSocketServer({
 // envoie l'événement seulement aux appareils de l'utilisateur concerné
 function diffuser(utilisateurId, evenement) {
   const message = JSON.stringify(evenement);
-  let nb = 0;
   wss.clients.forEach((c) => {
     if (c.readyState === WebSocket.OPEN && c.utilisateurId === utilisateurId) {
       c.send(message);
-      nb++;
     }
   });
-  console.log(`[temps réel] ${evenement.type} -> diffusé à ${nb} appareil(s) de l'utilisateur ${utilisateurId}`);
 }
 
 wss.on('connection', (ws, req) => {
   ws.utilisateurId = req.utilisateurId;
-  console.log(`[temps réel] utilisateur ${ws.utilisateurId} connecté (${wss.clients.size} client(s) au total)`);
-  ws.on('close', () => console.log(`[temps réel] utilisateur ${ws.utilisateurId} déconnecté (${wss.clients.size} client(s) au total)`));
 });
 
 // les routes récupèrent diffuser() via req.app.locals

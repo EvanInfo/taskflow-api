@@ -4,6 +4,8 @@ API REST de l'application mobile [TaskFlow](https://github.com/EvanInfo/TaskFlow
 
 ## Installation
 
+Avant de lancer l'API, démarrer un serveur MySQL, par exemple avec XAMPP (bouton « Start » à côté de MySQL).
+
 ```bash
 npm install
 cp .env.example .env
